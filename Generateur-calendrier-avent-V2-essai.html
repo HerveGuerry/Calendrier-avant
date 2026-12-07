@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Générateur (ESSAI boutons Deezer)</title>
+<style>
+:root{--bg:#0f1b3d;--card:#18274f;--gold:#f2c14e;--txt:#f3f1ea;--mut:#9fb0d6}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:24px;max-width:1100px;margin-inline:auto}
+h1{font-size:26px;margin:0 0 4px;color:var(--gold)}
+p.sub{color:var(--mut);margin:0 0 20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:16px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:4px}
+input[type=text],input[type=number]{background:var(--card);border:1px solid #2c3d70;color:var(--txt);padding:9px 11px;border-radius:8px;font-size:15px}
+button,.btn{background:var(--gold);color:#2a1d00;border:0;border-radius:8px;padding:10px 16px;font-weight:600;font-size:14px;cursor:pointer}
+button.sec{background:#2c3d70;color:var(--txt)}
+button:disabled{opacity:.4;cursor:not-allowed}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:16px 0}
+.slot{background:var(--card);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;border:1px dashed #2c3d70}
+.slot .n{font-weight:700;color:var(--gold);font-size:13px}
+.slot .ph{aspect-ratio:1;border-radius:6px;background:#0c1633 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#44558a;font-size:12px}
+.slot input{width:100%;padding:6px 8px;font-size:12px}
+.slot .mus{font-size:11px;color:var(--mut);display:flex;gap:4px;align-items:center}.slot .mus button{padding:3px 7px;font-size:12px;background:#2c3d70;color:var(--txt)}.slot .mus span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.slot .ctl{display:flex;gap:4px}
+.slot .ctl button{flex:1;padding:4px;font-size:12px;background:#2c3d70;color:var(--txt)}
+#status{color:var(--mut);font-size:14px;min-height:20px}
+</style>
+</head>
+<body>
+<h1>🎄 Générateur de calendrier de l'avent</h1>
+<p class="sub">Choisissez les photos d'un enfant (jusqu'à 24), dans l'ordre des jours ou en les réordonnant, puis téléchargez son calendrier. Tout se passe sur votre ordinateur : rien n'est envoyé sur Internet.</p>
+
+<div class="row">
+  <label>Prénom de l'enfant<input type="text" id="name" placeholder="Prénom"></label>
+  <label>Année<input type="number" id="year" value="2026" style="width:100px"></label>
+  <label>Message d'accueil (facultatif)<input type="text" id="welcome" style="width:340px" placeholder="Ex : Joyeux Noël en famille !"></label>
+</div>
+<div class="row">
+  <input type="file" id="files" accept="image/*" multiple hidden>
+  <button id="pick">📷 Choisir les photos</button>
+  <button class="sec" id="imp">📂 Reprendre un calendrier déjà généré</button><input type="file" id="impf" accept=".html" hidden><button class="sec" id="clear">Tout vider</button>
+  <span id="status"></span>
+</div>
+<p class="sub" style="margin:0">Les photos sont placées par ordre de nom de fichier (jour 1, 2, 3…). Utilisez ◀ ▶ pour échanger deux jours, et le champ sous chaque photo pour ajouter une petite légende.</p>
+<div id="grid"></div>
+<div class="row"><button id="gen" disabled>⬇️ Générer le calendrier</button></div>
+
+<script type="text/plain" id="tpl"><!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendrier de l'avent</title>
+<style>
+:root{--bg:#0f1b3d;--gold:#f2c14e;--red:#b3262f;--txt:#f3f1ea}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;font-family:Georgia,'Times New Roman',serif;color:var(--txt);background:radial-gradient(ellipse at top,#1c2f66,#0a1330 70%);padding:18px 14px 40px}
+header{text-align:center;margin-bottom:18px}
+h1{margin:0;font-size:clamp(24px,6vw,40px);color:var(--gold);text-shadow:0 2px 8px #0008}
+#info{margin-top:8px;font-size:15px;opacity:.9;font-family:system-ui,sans-serif}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:760px;margin:0 auto}
+@media(max-width:520px){#grid{grid-template-columns:repeat(3,1fr)}}
+.door{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;cursor:pointer;background:linear-gradient(145deg,#b3262f,#7d1620);color:#fff;font:700 clamp(22px,6vw,36px) Georgia,serif;box-shadow:0 4px 10px #0007,inset 0 0 0 3px #f2c14e55;overflow:hidden;transition:transform .15s}
+.door:active{transform:scale(.96)}
+.door.alt{background:linear-gradient(145deg,#1f6b4a,#124030)}
+.door.locked{filter:saturate(.55) brightness(.8)}
+.door.locked::after{content:'🔒';position:absolute;right:6px;bottom:4px;font-size:14px}
+.door.open{background-size:cover;background-position:center;box-shadow:0 4px 10px #0007,inset 0 0 0 3px var(--gold)}
+.door.open span{position:absolute;left:6px;top:4px;font-size:14px;background:#000a;border-radius:6px;padding:1px 7px}
+.door.new::before{content:'';position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 3px var(--gold);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 3px var(--gold),0 0 18px 4px #f2c14e88}}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(80px);background:#000d;color:#fff;padding:12px 18px;border-radius:24px;font-family:system-ui,sans-serif;transition:transform .3s;z-index:5;max-width:90vw;text-align:center}
+#toast.on{transform:translateX(-50%) translateY(0)}
+#modal{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:14px;z-index:10}
+#modal.on{display:flex}
+#card{background:#fffaf0;color:#222;border-radius:14px;padding:12px;max-width:min(94vw,900px);max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:8px;animation:pop .35s;text-align:center}
+@keyframes pop{from{transform:scale(.6) rotate(-4deg);opacity:0}}
+#card img{flex:0 1 auto;min-height:0;max-width:100%;max-height:52vh;object-fit:contain;border-radius:8px;margin:auto}
+#card h2{margin:0;font-size:20px;color:var(--red)}
+#card p{margin:0;font-size:17px}
+#card button{flex:none;align-self:center;background:var(--red);color:#fff;border:0;border-radius:20px;padding:9px 22px;font-size:16px;cursor:pointer}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:20}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div id="info"></div></header>
+<div id="grid"></div>
+<div id="toast"></div>
+<div id="modal"><div id="card"><h2 id="mh"></h2><img id="mi" alt=""><p id="mt"></p><audio id="ma" controls style="width:100%;display:none"></audio><div id="mb" style="display:none;flex-direction:column;gap:6px;font:600 15px system-ui,sans-serif"></div><div id="mz" style="display:none;font:15px system-ui,sans-serif;color:#333;background:#f1e9ff;border-radius:10px;padding:10px 12px"><div>🎧 Sélectionne le lien en totalité et choisis « Ouvrir le lien » :</div><div id="mu" style="margin-top:6px;word-break:break-all;font-weight:600;color:#6b21c8;user-select:all;-webkit-user-select:all"></div></div><button id="mc">Fermer</button></div></div>
+<canvas id="fx"></canvas>
+<script id="data" type="application/json">__DATA__<\/script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('data').textContent);
+var Y=D.year, N=D.days.length>24?24:D.days.length;
+var q=new URLSearchParams(location.search), test=parseInt(q.get('jour'),10);
+function limit(){
+  if(!isNaN(test)) return test;
+  var n=new Date(), y=n.getFullYear();
+  if(y>Y) return 99; if(y<Y) return 0; if(n.getMonth()<11) return 0;
+  return n.getDate();
+}
+var LIM=limit();
+function isO(d){return !!opened[d]||d<LIM}
+var key='avent-'+Y+'-'+D.name, opened={};
+try{opened=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
+function save(){try{localStorage.setItem(key,JSON.stringify(opened))}catch(e){}}
+document.title='Calendrier de l\'avent'+(D.name?' de '+D.name:'');
+document.getElementById('title').textContent='🎄 '+(D.name?'Calendrier de '+D.name:'Calendrier de l\'avent')+' 🎄';
+function info(){
+  var avail=0,done=0;
+  for(var d=1;d<=Math.min(LIM,N);d++){avail++; if(isO(d))done++;}
+  var t='';
+  if(LIM<1) t='Rendez-vous le 1er décembre !';
+  else if(done<avail) t=(LIM>=24?'Toutes les cases sont disponibles':'Aujourd\'hui, tu peux ouvrir les cases 1 à '+LIM)+' — il t\'en reste '+(avail-done)+' à ouvrir ✨';
+  else if(LIM<N) t='Bravo, tout est ouvert pour aujourd\'hui. À demain ! 🌙';
+  else t='Tu as tout ouvert. Joyeux Noël ! 🎁';
+  var w=D.welcome?D.welcome+'<br>':'';
+  document.getElementById('info').innerHTML=w+t;
+}
+// ordre mélangé mais fixe
+var order=[];for(var i=1;i<=N;i++)order.push(i);
+var s=7;function rnd(){s=(s*9301+49297)%233280;return s/233280}
+for(var i=order.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=order[i];order[i]=order[j];order[j]=t}
+var grid=document.getElementById('grid');
+function render(){
+  grid.innerHTML='';
+  order.forEach(function(d){
+    var b=document.createElement('button');
+    b.className='door'+(d%2?'':' alt');
+    var locked=d>LIM, isOpen=isO(d);
+    if(locked)b.classList.add('locked');
+    if(!locked&&!isOpen)b.classList.add('new');
+    if(isOpen){b.classList.add('open');b.style.backgroundImage='url('+D.days[d-1].img+')';b.innerHTML='<span>'+d+'</span>'}
+    else b.textContent=d;
+    b.setAttribute('aria-label','Case '+d);
+    b.onclick=function(){click(d,b)};
+    grid.appendChild(b);
+  });
+  info();
+}
+var toast=document.getElementById('toast'),tt;
+function say(m){toast.textContent=m;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('on')},2400)}
+function click(d,b){
+  if(d>LIM){
+    b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
+    say('Patience ! Cette case s\'ouvre le '+d+' décembre 🎅');return;
+  }
+  var first=!isO(d);
+  opened[d]=1;save();
+  var x=D.days[d-1];
+  document.getElementById('mh').textContent='Jour '+d;
+  document.getElementById('mi').src=x.img;
+  document.getElementById('mt').textContent=x.text||'';
+  document.getElementById('mt').style.display=x.text?'':'none';
+  var au=document.getElementById('ma');
+  if(x.audio){au.src=x.audio;au.style.display='';var pr=au.play();if(pr&&pr.catch)pr.catch(function(){})}
+  else{au.pause();au.removeAttribute('src');au.style.display='none'}
+  var fz=document.getElementById('mz'),mb=document.getElementById('mb');
+  mb.innerHTML='';
+  if(x.deezer){
+    var id=x.deezer,web='https://www.deezer.com/track/'+id;
+    function A(label,href,tgt){var a=document.createElement('a');a.textContent=label;a.href=href;if(tgt){a.target='_blank';a.rel='noopener'}a.style.cssText='background:#a238ff;color:#fff;text-decoration:none;border-radius:20px;padding:10px 18px;text-align:center';mb.appendChild(a);return a}
+    A('🎧 Essai 1 — commande Deezer','deezer://www.deezer.com/track/'+id);
+    A('🎧 Essai 2 — lien web (nouvel onglet)',web,true);
+    var c3=A('🎧 Essai 3 — lien web (même page)','#');c3.onclick=function(e){e.preventDefault();window.location.href=web};
+    A('🎧 Essai 4 — Android (intent)','intent://www.deezer.com/track/'+id+'#Intent;scheme=deezer;package=deezer.android.app;S.browser_fallback_url='+encodeURIComponent(web)+';end');
+    mb.style.display='flex';
+  }else{mb.style.display='none'}
+  if(x.deezer){document.getElementById('mu').textContent='https://www.deezer.com/track/'+x.deezer;fz.style.display=''}
+  else{fz.style.display='none'}
+  document.getElementById('modal').classList.add('on');
+  if(first)confetti();
+
+  render();
+}
+function closeM(){document.getElementById('ma').pause();document.getElementById('modal').classList.remove('on')}
+document.getElementById('mc').onclick=closeM;
+document.getElementById('modal').onclick=function(e){if(e.target.id==='modal')closeM()};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeM()});
+// confettis
+function confetti(){
+  var c=document.getElementById('fx'),g=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+  var cols=['#f2c14e','#b3262f','#2e9e6b','#fff','#6aa9ff'],p=[];
+  for(var i=0;i<90;i++)p.push({x:innerWidth/2,y:innerHeight/2,vx:(Math.random()-.5)*14,vy:-Math.random()*14-3,r:Math.random()*5+3,c:cols[i%5]});
+  var f=0;(function a(){g.clearRect(0,0,c.width,c.height);
+    p.forEach(function(o){o.x+=o.vx;o.y+=o.vy;o.vy+=.35;g.fillStyle=o.c;g.fillRect(o.x,o.y,o.r,o.r*1.6)});
+    if(++f<110)requestAnimationFrame(a);else g.clearRect(0,0,c.width,c.height)})();
+}
+render();
+})();
+<\/script>
+</body>
+</html></script>
+
+<script>
+var MAX=24, slots=new Array(MAX).fill(null); // {img,text}
+var grid=document.getElementById('grid'), st=document.getElementById('status');
+var gen=document.getElementById('gen');
+
+function draw(){
+  grid.innerHTML='';
+  for(var i=0;i<MAX;i++){
+    (function(i){
+      var s=slots[i], el=document.createElement('div'); el.className='slot';
+      el.innerHTML='<div class="n">Jour '+(i+1)+'</div><div class="ph">'+(s?'':'vide')+'</div>';
+      var ph=el.querySelector('.ph'); if(s)ph.style.backgroundImage='url('+s.img+')';
+      var inp=document.createElement('input'); inp.type='text'; inp.placeholder='Légende (facultatif)'; inp.value=s?s.text:''; inp.disabled=!s;
+      inp.oninput=function(){slots[i].text=inp.value};
+      var ctl=document.createElement('div'); ctl.className='ctl';
+      [['◀',-1],['▶',1],['✕',0]].forEach(function(b){
+        var bt=document.createElement('button'); bt.textContent=b[0]; bt.disabled=!s&&b[1]===0;
+        bt.onclick=function(){
+          if(b[1]===0){slots[i]=null}
+          else{var j=i+b[1]; if(j<0||j>=MAX)return; var t=slots[i];slots[i]=slots[j];slots[j]=t}
+          draw();
+        };
+        ctl.appendChild(bt);
+      });
+      var mus=document.createElement('div'); mus.className='mus';
+      var mb=document.createElement('button'); mb.textContent='🎵'; mb.title='Associer une musique'; mb.disabled=!s;
+      mb.onclick=function(){pickAudio(i)};
+      var ms=document.createElement('span'); ms.textContent=s&&s.deezer?'Deezer #'+s.deezer:(s&&s.audioName?s.audioName:'pas de musique');
+      var zb=document.createElement('button'); zb.textContent='Deezer'; zb.title='Associer un titre Deezer'; zb.disabled=!s;
+      zb.onclick=function(){pickDeezer(i)};
+      mus.appendChild(mb); mus.appendChild(zb); mus.appendChild(ms);
+      if(s&&(s.audio||s.deezer)){var mx=document.createElement('button');mx.textContent='✕';mx.onclick=function(){delete s.audio;delete s.audioName;delete s.deezer;draw()};mus.appendChild(mx)}
+      el.appendChild(inp); el.appendChild(mus); el.appendChild(ctl); grid.appendChild(el);
+    })(i);
+  }
+  var n=slots.filter(Boolean).length;
+  var bytes=0;slots.forEach(function(x){if(x){bytes+=x.img.length+(x.audio?x.audio.length:0)}});
+  st.textContent=n+' / 24 photos — taille du calendrier : ~'+(bytes/1048576).toFixed(1)+' Mo';
+  gen.disabled=n===0;
+}
+
+function loadImg(file){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onload=function(){
+      var im=new Image();
+      im.onload=function(){
+        var M=1000, w=im.naturalWidth, h=im.naturalHeight, r=Math.min(1,M/Math.max(w,h));
+        var c=document.createElement('canvas'); c.width=Math.round(w*r); c.height=Math.round(h*r);
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+        res(c.toDataURL('image/jpeg',0.8));
+      };
+      im.onerror=rej; im.src=fr.result;
+    };
+    fr.onerror=rej; fr.readAsDataURL(file);
+  });
+}
+
+function pickDeezer(i){
+  var v=prompt('Collez le lien du titre Deezer (ex : https://www.deezer.com/fr/track/3135556) ou son numéro :');
+  if(!v)return;
+  var m=v.match(/track\/(\d+)/)||v.match(/^\s*(\d+)\s*$/);
+  if(!m){alert('Lien non reconnu. Il doit contenir /track/ suivi du numéro (les liens courts deezer.page.link ne fonctionnent pas : ouvrez-les dans le navigateur et copiez l\'adresse complète).');return}
+  slots[i].deezer=m[1];delete slots[i].audio;delete slots[i].audioName;draw();
+}
+var af=document.createElement('input');af.type='file';af.accept='audio/*';
+function pickAudio(i){
+  af.onchange=function(){
+    var f=af.files[0];af.value='';if(!f)return;
+    if(f.size>4*1048576&&!confirm('Ce fichier fait '+(f.size/1048576).toFixed(1)+' Mo : le calendrier va devenir lourd. Continuer ?'))return;
+    var fr=new FileReader();
+    fr.onload=function(){slots[i].audio=fr.result;slots[i].audioName=f.name;delete slots[i].deezer;draw()};
+    fr.readAsDataURL(f);
+  };
+  af.click();
+}
+document.getElementById('pick').onclick=function(){document.getElementById('files').click()};
+document.getElementById('files').onchange=async function(e){
+  var files=Array.from(e.target.files).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})});
+  e.target.value='';
+  st.textContent='Traitement des photos…';
+  for(var f of files){
+    var idx=slots.indexOf(null); if(idx<0){alert('Maximum 24 photos : les suivantes sont ignorées.');break}
+    try{slots[idx]={img:await loadImg(f),text:''}; draw(); st.textContent='Traitement… ('+f.name+')'}catch(err){console.warn(f.name,err)}
+  }
+  draw();
+};
+document.getElementById('imp').onclick=function(){document.getElementById('impf').click()};
+document.getElementById('impf').onchange=function(e){
+  var f=e.target.files[0];e.target.value='';if(!f)return;
+  var fr=new FileReader();
+  fr.onload=function(){
+    try{
+      var m=fr.result.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/);
+      var d=JSON.parse(m[1]);
+      slots.fill(null);
+      d.days.slice(0,MAX).forEach(function(x,i){slots[i]=x});
+      document.getElementById('name').value=d.name||'';
+      document.getElementById('year').value=d.year||2026;
+      document.getElementById('welcome').value=d.welcome||'';
+      draw();
+    }catch(err){alert('Ce fichier n\'est pas un calendrier généré par cet outil.')}
+  };
+  fr.readAsText(f);
+};
+document.getElementById('clear').onclick=function(){slots.fill(null);draw()};
+
+gen.onclick=function(){
+  var list=slots.filter(Boolean);
+  if(list.length<24 && !confirm('Il n\'y a que '+list.length+' photo(s) sur 24. Les cases au-delà n\'existeront pas. Continuer ?'))return;
+  // on garde l'ordre : les jours vides au milieu sont comblés
+  var name=document.getElementById('name').value.trim();
+  var data={name:name,year:parseInt(document.getElementById('year').value,10)||2026,welcome:document.getElementById('welcome').value.trim(),days:list};
+  var json=JSON.stringify(data).replace(/</g,'\\u003c');
+  var tpl=document.getElementById('tpl').textContent.replace(/<\\\/script>/g,'<\/script>');
+  var html=tpl.replace('__DATA__',function(){return json});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.download='Calendrier-avent-'+(name||'enfant').replace(/[^\p{L}\p{N}_-]/gu,'')+'.html';
+  document.body.appendChild(a);a.click();a.remove();
+};
+draw();
+</script>
+</body>
+</html>
